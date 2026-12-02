@@ -12,4 +12,15 @@
     <ProjectReference Include="..\backend\UpToYou.Infrastructure\UpToYou.Infrastructure.csproj" />
   </ItemGroup>
 
+  <Target Name="PublishClient" AfterTargets="ComputeFilesToPublish">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)\..\client" Command="npm run build" />
+    <ItemGroup>
+      <ClientFiles Include="$(MSBuildProjectDirectory)\..\client\dist\**\*" />
+      <ResolvedFileToPublish Include="@(ClientFiles)">
+        <RelativePath>wwwroot\%(ClientFiles.RecursiveDir)%(ClientFiles.Filename)%(ClientFiles.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>

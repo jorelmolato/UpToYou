@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,76 @@ namespace UpToYou.Api.Tests;
 
 public class LocationSearchTests
 {
+    [Fact]
+    public async Task SuggestionLimitReturns429WithoutCallingGoogleAndDoesNotLimitLocations()
+    {
+        var handler = new PlacesHandler(HttpStatusCode.OK, "{}");
+        using var factory = new ApiFactory(handler);
+        using var client = factory.CreateClient();
+        var request = new { latitude = 14.55, longitude = 121.02, radiusMeters = 3000 };
+
+        for (var i = 0; i < 30; i++)
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/suggestions", request)).StatusCode);
+
+        var limited = await client.PostAsJsonAsync("/api/suggestions", request);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.NotNull(limited.Headers.RetryAfter?.Delta);
+        using var body = JsonDocument.Parse(await limited.Content.ReadAsStringAsync());
+        Assert.Contains("limit", body.RootElement.GetProperty("error").GetString());
+        Assert.Equal(30, handler.RequestCount);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/locations", new { query = "Tokyo" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ForwardedAddressesAreUsedOnlyFromConfiguredProxies(bool trusted)
+    {
+        var handler = new PlacesHandler(HttpStatusCode.OK, "{}");
+        using var factory = new ApiFactory(handler, simulateProxy: true, trustProxy: trusted);
+        using var client = factory.CreateClient();
+
+        async Task<HttpStatusCode> Send(string forwardedFor)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/suggestions");
+            request.Content = JsonContent.Create(new { latitude = 14.55, longitude = 121.02, radiusMeters = 3000 });
+            request.Headers.Add("X-Forwarded-For", forwardedFor);
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        for (var i = 0; i < 30; i++)
+            Assert.Equal(HttpStatusCode.NotFound, await Send(trusted ? "192.0.2.1" : $"192.0.2.{i + 1}"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Send(trusted ? "192.0.2.200, 192.0.2.1" : "192.0.2.200"));
+        if (trusted)
+            Assert.Equal(HttpStatusCode.NotFound, await Send("192.0.2.2"));
+    }
+
+    [Fact]
+    public async Task ServesFrontendWithoutMaskingUnknownApiRoutes()
+    {
+        var webRoot = Path.Combine(Path.GetTempPath(), $"UpToYou-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(webRoot);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"), "<html>UpToYou</html>");
+            var handler = new PlacesHandler(HttpStatusCode.OK, "{}");
+            using var factory = new ApiFactory(handler, webRoot: webRoot);
+            using var client = factory.CreateClient();
+
+            var home = await client.GetAsync("/");
+            Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+            Assert.Contains("UpToYou", await home.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/unknown")).StatusCode);
+        }
+        finally
+        {
+            Directory.Delete(webRoot, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ReturnsOnlyValidLocationsAndSendsTextSearch()
     {
@@ -202,19 +273,36 @@ public class LocationSearchTests
         Assert.Contains("not configured", missingBody.RootElement.GetProperty("detail").GetString());
     }
 
-    private sealed class ApiFactory(PlacesHandler handler, string? apiKey = "test-key") : WebApplicationFactory<Program>
+    private sealed class ApiFactory(PlacesHandler handler, string? apiKey = "test-key", string? webRoot = null,
+        bool simulateProxy = false, bool trustProxy = false) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
+            if (webRoot is not null) builder.UseWebRoot(webRoot);
+            if (trustProxy) builder.UseSetting("ForwardedHeaders:KnownProxies:0", "198.51.100.10");
             builder.ConfigureServices(services =>
             {
+                if (simulateProxy) services.AddSingleton<IStartupFilter, SimulatedConnectionFilter>();
                 services.RemoveAll<GooglePlacesKey>();
                 services.AddSingleton(new GooglePlacesKey(apiKey));
                 services.RemoveAll<IHttpClientFactory>();
                 services.AddSingleton<IHttpClientFactory>(new FakeClientFactory(handler));
             });
         }
+    }
+
+    private sealed class SimulatedConnectionFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.10");
+                await nextMiddleware();
+            });
+            next(app);
+        };
     }
 
     private sealed class FakeClientFactory(PlacesHandler handler) : IHttpClientFactory
@@ -228,9 +316,11 @@ public class LocationSearchTests
         public string? RequestUri { get; private set; }
         public string? FieldMask { get; private set; }
         public string? RequestBody { get; private set; }
+        public int RequestCount { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            RequestCount++;
             RequestUri = request.RequestUri?.AbsoluteUri;
             FieldMask = request.Headers.GetValues("X-Goog-FieldMask").Single();
             RequestBody = await request.Content!.ReadAsStringAsync(cancellationToken);

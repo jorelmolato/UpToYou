@@ -15,6 +15,7 @@ public sealed class SuggestionsController(PlaceSearchService places) : Controlle
     };
 
     [HttpPost]
+    [ServiceFilter(typeof(SuggestionRateLimitFilter))]
     public async Task<ActionResult<SuggestionResponse>> Create(SuggestionRequest request, CancellationToken cancellationToken)
     {
         if (request.Latitude is not >= -90 or not <= 90 ||
