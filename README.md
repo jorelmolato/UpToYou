@@ -90,6 +90,10 @@ The Windows App Service Free (F1) tier is suitable for testing, but has limited 
 5. In the web app, open **Development Tools > Advanced Tools > Go**. In Kudu, choose **Tools > Zip Push Deploy**, upload the ZIP, and wait for deployment to succeed. Alternatively, use the [Azure CLI ZIP deployment instructions](https://learn.microsoft.com/en-us/azure/app-service/deploy-zip). If using Azure CLI locally, use your isolated UpToYou profile rather than changing your normal work profile.
 6. Open the web app's default HTTPS URL from its **Overview** page and test a location and a restaurant search. The React app and `/api` use the same origin; the Vite development proxy is not involved. If startup fails, check **Log stream**, Key Vault permissions and network access. The key is loaded at startup, so restart the app after rotating it.
 
-Restrict the Google key to Places API (New) and the App Service's outbound IP addresses; Azure's **Properties** page lists possible outbound addresses, which can change. Do not expose the key to the browser. The app is a normal web app until a PWA manifest and icons are added.
+Restrict the Google key to Places API (New) and the App Service's outbound IP addresses; Azure's **Properties** page lists possible outbound addresses, which can change. Do not expose the key to the browser.
+
+### Install on your phone
+
+Visit the deployed HTTPS URL and test a search first. On Android, use Chrome's menu and select **Install app** or **Add to Home screen**. On iPhone, open the URL in Safari, tap **Share**, then **Add to Home Screen** (and select **Open as Web App** if offered). Browser and OS versions may differ. The app launches as a standalone web app; it requires internet access to load and search. No offline service worker or offline restaurant searches are provided.
 
 Results and location are not persisted by the app. Google Maps Platform usage, attribution, privacy policy, and terms requirements apply; review the [Places API policies](https://developers.google.com/maps/documentation/places/web-service/policies) before deployment.
