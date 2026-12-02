@@ -1,22 +1,39 @@
 # UpToYou
 
-UpToYou randomly picks a nearby restaurant using your browser's location and Google Places Nearby Search (New). It searches up to 20 results and avoids the previous pick when another result is available.
+UpToYou randomly picks a nearby restaurant using either your browser's location or a location you search for with Google Places. It searches up to 20 results, keeps only operational restaurants with a returned Google review published in the last two years, and avoids the previous pick when another result is available. Google returns only a limited selection of reviews, so eligible restaurants may be missed if none of their returned reviews are recent.
 
 ## Requirements
 
 - Node.js compatible with Vite 8 and .NET 11 SDK
-- A Google Cloud project with billing enabled and **Places API (New)** enabled. Nearby Search incurs Google Maps Platform charges; the requested rating fields use the Enterprise SKU.
+- A Google Cloud project with billing enabled and **Places API (New)** enabled. Nearby Search incurs Google Maps Platform charges; requesting reviews uses the Enterprise + Atmosphere SKU. Each location search uses the Text Search Pro SKU.
 - A server-side API key restricted to Places API (New) and, for deployment, the server's outbound IP addresses.
+- An Azure Key Vault containing the key and an Azure identity with permission to get that secret. For an RBAC-enabled vault, grant the identity the Key Vault Secrets User role at an appropriate scope.
 
 ## Run locally
 
-From `server`, keep the key outside the source tree using .NET user secrets:
+From `server`, configure the vault and a separate Azure CLI profile outside the source tree using .NET user secrets:
 
 ```powershell
-dotnet user-secrets init
-dotnet user-secrets set "GooglePlaces:ApiKey" "YOUR_API_KEY"
+$profile = Join-Path $env:LOCALAPPDATA "UpToYou\Azure"
+dotnet user-secrets set "KeyVault:VaultUrl" "https://YOUR-VAULT.vault.azure.net/"
+dotnet user-secrets set "KeyVault:SecretName" "GooglePlaces--ApiKey"
+dotnet user-secrets set "KeyVault:AzureCliConfigDirectory" $profile
+```
+
+In a separate terminal, sign in to the vault's tenant using that profile. This changes `AZURE_CONFIG_DIR` only in that terminal and leaves your normal Azure CLI profile untouched:
+
+```powershell
+$env:AZURE_CONFIG_DIR = Join-Path $env:LOCALAPPDATA "UpToYou\Azure"
+az login --tenant YOUR-TENANT-ID --use-device-code --allow-no-subscriptions
+```
+
+Then, from `server`, start the API:
+
+```powershell
 dotnet run
 ```
+
+With `KeyVault:AzureCliConfigDirectory` set, the API uses `AzureCliCredential` with that isolated profile; otherwise it uses `DefaultAzureCredential`. The API reads the secret at startup, so restart it after rotating the key. If the vault is configured but inaccessible, startup fails rather than falling back to another key. For local development without Key Vault, omit `KeyVault:VaultUrl` and set `GooglePlaces:ApiKey` using user secrets instead.
 
 In another terminal:
 
@@ -26,8 +43,19 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL and allow location access when prompted. Browsers require a secure context for geolocation (HTTPS or localhost). The development frontend proxies `/api` to the backend at `http://localhost:5169`.
+Open the Vite URL and choose either your current location or a searched city, address, or place. Current location requires browser permission and a secure context (HTTPS or localhost); searched locations do not. The development frontend proxies `/api` to the backend at `http://localhost:5169`.
 
-For deployment, set `GooglePlaces__ApiKey` as a server environment variable, serve the built frontend over HTTPS, and route `/api` requests to the .NET application. Do not expose the API key to the browser. Restrict access and add rate limiting as appropriate before exposing the API publicly, since requests can incur charges.
+Run the API tests with `dotnet test tests\UpToYou.Api.Tests` from the project root.
+
+## Backend architecture
+
+- `server`: ASP.NET Core controllers, HTTP contracts, error handling, and dependency registration.
+- `backend/UpToYou.Application`: use cases and the places gateway interface.
+- `backend/UpToYou.Domain`: place models and restaurant eligibility rules.
+- `backend/UpToYou.Infrastructure`: Google Places and Azure Key Vault integrations.
+
+The controllers expose `POST /api/locations` and `POST /api/suggestions` for web or mobile clients; the existing request and response formats are unchanged. The application and domain layers do not depend on ASP.NET Core or the external providers. For mobile clients, host the API at an HTTPS address accessible to the device; `localhost` refers to the device itself.
+
+For deployment, configure `KeyVault__VaultUrl` and, if needed, `KeyVault__SecretName` as server environment variables. Enable a managed identity with permission to get the secret. Serve the built frontend over HTTPS and route `/api` requests to the .NET application. Do not expose the API key to the browser. Restrict access and add rate limiting as appropriate before exposing the API publicly, since requests can incur charges.
 
 Results and location are not persisted by the app. Google Maps Platform usage, attribution, privacy policy, and terms requirements apply; review the [Places API policies](https://developers.google.com/maps/documentation/places/web-service/policies) before deployment.

@@ -1,9 +1,15 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>aa5cc168-12cb-4219-a17a-480a297ee6e1</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\backend\UpToYou.Application\UpToYou.Application.csproj" />
+    <ProjectReference Include="..\backend\UpToYou.Infrastructure\UpToYou.Infrastructure.csproj" />
+  </ItemGroup>
 
 </Project>

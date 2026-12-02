@@ -37,18 +37,55 @@ function App() {
   const [count, setCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [origin, setOrigin] = useState('current')
+  const [query, setQuery] = useState('')
+  const [locations, setLocations] = useState(null)
+  const [selectedLocation, setSelectedLocation] = useState(null)
+  const [searching, setSearching] = useState(false)
+  const [locationError, setLocationError] = useState('')
+
+  function changeOrigin(value) {
+    setOrigin(value)
+    setPlace(null)
+    setError('')
+    setLocationError('')
+  }
+
+  async function searchLocations() {
+    if (!query.trim()) return
+    setSearching(true)
+    setLocationError('')
+    setLocations(null)
+    setSelectedLocation(null)
+    setPlace(null)
+    setError('')
+    try {
+      const response = await fetch('/api/locations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: query.trim() }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || data.detail || 'Could not search for locations. Please try again.')
+      setLocations(data.locations)
+    } catch (err) {
+      setLocationError(err.message || 'Could not search for locations. Please try again.')
+    } finally {
+      setSearching(false)
+    }
+  }
 
   async function findPlace() {
     setLoading(true)
     setError('')
     try {
-      const position = await getLocation()
+      const coordinates = origin === 'current' ? (await getLocation()).coords : selectedLocation.location
       const response = await fetch('/api/suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
           radiusMeters: radius * 1000,
           excludePlaceId: place?.id,
         }),
@@ -92,20 +129,58 @@ function App() {
           <div className="find-panel">
             <div className="panel-heading"><span className="mini-icon"><Icon name="compass" size={18} /></span><span>YOUR NEXT BITE</span><span className="panel-number">01 / 01</span></div>
             <h2>Let’s find your<br /><em>somewhere.</em></h2>
-            <p className="panel-description">A new favorite, an old classic, or a hidden gem. There’s only one way to find out.</p>
+            <p className="panel-description">A new favorite, an old classic, or a hidden gem—with a Google review from the last two years.</p>
 
             <div className="divider" />
-            <div className="location-row"><span className="location-icon"><Icon name="pin" size={19} /></span><div><strong>Start where you are</strong><small>We’ll use your current location</small></div><span className="location-status">LOCATION</span></div>
+            <fieldset className="origin-field">
+              <legend>WHERE SHOULD WE LOOK?</legend>
+              <div className="origin-options">
+                <label className={origin === 'current' ? 'origin-option active' : 'origin-option'}>
+                  <input type="radio" name="origin" value="current" checked={origin === 'current'} onChange={() => changeOrigin('current')} disabled={loading || searching} />
+                  <Icon name="pin" size={17} /> Current location
+                </label>
+                <label className={origin === 'search' ? 'origin-option active' : 'origin-option'}>
+                  <input type="radio" name="origin" value="search" checked={origin === 'search'} onChange={() => changeOrigin('search')} disabled={loading || searching} />
+                  <Icon name="compass" size={17} /> Search a place
+                </label>
+              </div>
+            </fieldset>
+            {origin === 'search' && <div className="location-search">
+              <label htmlFor="location-query">Search for a city, address, or place</label>
+              <div className="search-controls">
+                <input id="location-query" type="search" value={query} maxLength={200} placeholder="e.g. Makati, Philippines" disabled={loading || searching}
+                  onChange={(event) => { setQuery(event.target.value); setSelectedLocation(null); setLocations(null); setPlace(null); setLocationError(''); setError('') }}
+                  onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); searchLocations() } }} />
+                <button type="button" onClick={searchLocations} disabled={loading || searching || !query.trim()}>{searching ? 'Searching...' : 'Search'}</button>
+              </div>
+              {locationError && <p className="error" role="alert">{locationError}</p>}
+              <div aria-live="polite">
+                {locations?.length === 0 && <p className="location-hint">No locations found. Try a more specific search.</p>}
+                {locations?.length > 0 && <div className="location-results">
+                  <p className="location-hint">Select a starting point:</p>
+                  {locations.map((location) => <div className="location-result" key={location.id}>
+                    <button type="button" className={selectedLocation?.id === location.id ? 'location-choice selected' : 'location-choice'} disabled={loading || searching}
+                      aria-pressed={selectedLocation?.id === location.id} onClick={() => { setSelectedLocation(location); setPlace(null); setError('') }}>
+                      <strong>{location.displayName.text}</strong>
+                      {location.formattedAddress && <span>{location.formattedAddress}</span>}
+                    </button>
+                    {location.attributions?.map((attribution, index) => attribution.provider && <div className="provider" key={`${attribution.provider}-${index}`}>{attribution.providerUri ? <a href={attribution.providerUri} target="_blank" rel="noreferrer">{attribution.provider}</a> : attribution.provider}</div>)}
+                  </div>)}
+                  <div className="attribution" translate="no">Google Maps</div>
+                </div>}
+              </div>
+              {!selectedLocation && <p className="location-hint">Search and select a place to use as your starting point.</p>}
+            </div>}
             <fieldset>
               <legend>HOW FAR ARE YOU WILLING TO GO?</legend>
               <div className="radius-options">
                 {radii.map((value) => <button key={value} type="button" className={radius === value ? 'radius active' : 'radius'} aria-pressed={radius === value} onClick={() => setRadius(value)} disabled={loading}>{value} km</button>)}
               </div>
             </fieldset>
-            <button type="button" className="find-button" onClick={findPlace} disabled={loading}>
+            <button type="button" className="find-button" onClick={findPlace} disabled={loading || searching || (origin === 'search' && !selectedLocation)}>
               <span><Icon name={place ? 'refresh' : 'sparkle'} size={19} /> {loading ? 'Finding your next bite...' : place ? 'Surprise me again' : 'Find me a place'}</span><Icon name="arrow" size={21} />
             </button>
-            <p className="privacy-note"><Icon name="pin" size={13} /> Your location is only used to find nearby places.</p>
+            <p className="privacy-note"><Icon name="pin" size={13} /> Your chosen location is used to find nearby places.</p>
             {error && <p className="error" role="alert">{error}</p>}
           </div>
         </section>
@@ -124,7 +199,7 @@ function App() {
         <section className="how" id="how-it-works">
           <div className="how-intro"><span>THE NOT-SO-SECRET RECIPE</span><h2>Less deciding.<br /><em>More dining.</em></h2></div>
           <div className="step"><span>01</span><h3>Set your range</h3><p>Tell us how far you’re happy to wander.</p></div>
-          <div className="step"><span>02</span><h3>Leave it to us</h3><p>We’ll randomly pick a nearby restaurant.</p></div>
+          <div className="step"><span>02</span><h3>Leave it to us</h3><p>We’ll randomly pick a nearby restaurant with a recent review.</p></div>
           <div className="step"><span>03</span><h3>Go enjoy</h3><p>Follow your appetite and dig in.</p></div>
         </section>
       </main>
