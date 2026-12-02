@@ -10,14 +10,14 @@ public sealed class GooglePlacesGateway(
     GooglePlacesKey key, IHttpClientFactory clients, ILogger<GooglePlacesGateway> logger) : IPlacesGateway
 {
     public async Task<IReadOnlyList<Place>> SearchNearbyAsync(
-        double latitude, double longitude, double radiusMeters, CancellationToken cancellationToken)
+        double latitude, double longitude, double radiusMeters, IReadOnlyList<string> categories, CancellationToken cancellationToken)
     {
         var result = await SearchAsync<PlacesResponse>(
             "searchNearby",
             "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.rating,places.userRatingCount,places.attributions,places.reviews.publishTime",
             new
             {
-                includedTypes = new[] { "restaurant" },
+                includedPrimaryTypes = categories.Count == 0 ? new[] { "restaurant" } : categories,
                 maxResultCount = 20,
                 locationRestriction = new
                 {

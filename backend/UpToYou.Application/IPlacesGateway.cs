@@ -4,7 +4,7 @@ namespace UpToYou.Application;
 
 public interface IPlacesGateway
 {
-    Task<IReadOnlyList<Place>> SearchNearbyAsync(double latitude, double longitude, double radiusMeters, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Place>> SearchNearbyAsync(double latitude, double longitude, double radiusMeters, IReadOnlyList<string> categories, CancellationToken cancellationToken);
     Task<IReadOnlyList<LocationResult>> SearchLocationsAsync(string query, CancellationToken cancellationToken);
 }
 

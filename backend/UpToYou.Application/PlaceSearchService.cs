@@ -5,9 +5,10 @@ namespace UpToYou.Application;
 public sealed class PlaceSearchService(IPlacesGateway places, TimeProvider timeProvider)
 {
     public async Task<Suggestion?> SuggestAsync(
-        double latitude, double longitude, double radiusMeters, string? excludePlaceId, CancellationToken cancellationToken)
+        double latitude, double longitude, double radiusMeters, string? excludePlaceId,
+        IReadOnlyList<string> categories, CancellationToken cancellationToken)
     {
-        var result = await places.SearchNearbyAsync(latitude, longitude, radiusMeters, cancellationToken);
+        var result = await places.SearchNearbyAsync(latitude, longitude, radiusMeters, categories, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var eligible = result.Where(place => place.IsEligible(now)).ToArray();
         if (eligible.Length == 0) return null;

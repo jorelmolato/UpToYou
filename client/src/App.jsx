@@ -2,6 +2,16 @@ import { useState } from 'react'
 import './App.css'
 
 const radii = [1, 3, 5, 10]
+const restaurantCategories = [
+  ['fast_food_restaurant', 'Fast food'],
+  ['fine_dining_restaurant', 'Fine dining'],
+  ['buffet_restaurant', 'Buffet'],
+  ['family_restaurant', 'Family dining'],
+  ['seafood_restaurant', 'Seafood'],
+  ['vegetarian_restaurant', 'Vegetarian'],
+  ['pizza_restaurant', 'Pizza'],
+  ['barbecue_restaurant', 'Barbecue'],
+]
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -33,6 +43,7 @@ function getLocation() {
 
 function App() {
   const [radius, setRadius] = useState(3)
+  const [categories, setCategories] = useState([])
   const [place, setPlace] = useState(null)
   const [count, setCount] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -88,6 +99,7 @@ function App() {
           longitude: coordinates.longitude,
           radiusMeters: radius * 1000,
           excludePlaceId: place?.id,
+          categories,
         }),
       })
       const data = await response.json()
@@ -119,6 +131,7 @@ function App() {
         <section className="discovery-card" aria-label="Find a restaurant">
           <div className="photo-panel">
             <div className="photo-top"><span>THE WORLD IS YOUR MENU</span><Icon name="sparkle" size={21} /></div>
+            <img className="photo-logo" src="/uptoyou-logo.png" alt="UpToYou's smiling map pin mascot holding a fork and spoon" />
             <div className="photo-bottom">
               <span className="photo-kicker">A LITTLE SPONTANEITY GOES A LONG WAY</span>
               <p>Let’s make<br /><em>some plans.</em></p>
@@ -175,6 +188,22 @@ function App() {
               <legend>HOW FAR ARE YOU WILLING TO GO?</legend>
               <div className="radius-options">
                 {radii.map((value) => <button key={value} type="button" className={radius === value ? 'radius active' : 'radius'} aria-pressed={radius === value} onClick={() => setRadius(value)} disabled={loading}>{value} km</button>)}
+              </div>
+            </fieldset>
+            <fieldset className="categories-field">
+              <legend>WHAT ARE YOU IN THE MOOD FOR? <span>(OPTIONAL)</span></legend>
+              <p className="category-hint">Choose any, or leave all unselected for every restaurant.</p>
+              <div className="category-options">
+                {restaurantCategories.map(([value, label]) => <label key={value} className={categories.includes(value) ? 'category-option active' : 'category-option'}>
+                  <input type="checkbox" checked={categories.includes(value)} disabled={loading || searching}
+                    onChange={(event) => {
+                      const checked = event.target.checked
+                      setCategories(current => checked ? [...current, value] : current.filter(category => category !== value))
+                      setPlace(null)
+                      setError('')
+                    }} />
+                  {label}
+                </label>)}
               </div>
             </fieldset>
             <button type="button" className="find-button" onClick={findPlace} disabled={loading || searching || (origin === 'search' && !selectedLocation)}>

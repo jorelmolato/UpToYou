@@ -92,6 +92,53 @@ public class LocationSearchTests
         Assert.Equal("next", result.RootElement.GetProperty("place").GetProperty("id").GetString());
         Assert.False(result.RootElement.GetProperty("place").TryGetProperty("reviews", out _));
         Assert.EndsWith("/places:searchNearby", handler.RequestUri);
+        using var request = JsonDocument.Parse(handler.RequestBody!);
+        var types = request.RootElement.GetProperty("includedPrimaryTypes");
+        Assert.Equal(1, types.GetArrayLength());
+        Assert.Equal("restaurant", types[0].GetString());
+        Assert.False(request.RootElement.TryGetProperty("includedTypes", out _));
+    }
+
+    [Theory]
+    [InlineData("[\"fast_food_restaurant\"]", "[\"fast_food_restaurant\"]")]
+    [InlineData("[\"buffet_restaurant\",\"fine_dining_restaurant\",\"buffet_restaurant\"]", "[\"buffet_restaurant\",\"fine_dining_restaurant\"]")]
+    [InlineData("[]", "[\"restaurant\"]")]
+    [InlineData("null", "[\"restaurant\"]")]
+    public async Task SuggestionCategoriesAreForwardedOrDefaultToRestaurants(string categories, string expected)
+    {
+        var handler = new PlacesHandler(HttpStatusCode.OK, "{}");
+        using var factory = new ApiFactory(handler);
+        using var client = factory.CreateClient();
+        using var content = new StringContent(
+            $$"""{"latitude":14.55,"longitude":121.02,"radiusMeters":3000,"categories":{{categories}}}""",
+            Encoding.UTF8, "application/json");
+
+        var response = await client.PostAsync("/api/suggestions", content);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var request = JsonDocument.Parse(handler.RequestBody!);
+        using var expectedTypes = JsonDocument.Parse(expected);
+        Assert.Equal(expectedTypes.RootElement.EnumerateArray().Select(value => value.GetString()),
+            request.RootElement.GetProperty("includedPrimaryTypes").EnumerateArray().Select(value => value.GetString()));
+    }
+
+    [Theory]
+    [InlineData("[\"hotel\"]")]
+    [InlineData("[\"fast_food_restaurant\",null]")]
+    [InlineData("[\"\"]")]
+    public async Task InvalidCategoriesAreRejectedBeforeCallingGoogle(string categories)
+    {
+        var handler = new PlacesHandler(HttpStatusCode.OK, "{}");
+        using var factory = new ApiFactory(handler);
+        using var client = factory.CreateClient();
+        using var content = new StringContent(
+            $$"""{"latitude":14.55,"longitude":121.02,"radiusMeters":3000,"categories":{{categories}}}""",
+            Encoding.UTF8, "application/json");
+
+        var response = await client.PostAsync("/api/suggestions", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(handler.RequestUri);
     }
 
     [Fact]

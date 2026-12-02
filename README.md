@@ -1,6 +1,6 @@
 # UpToYou
 
-UpToYou randomly picks a nearby restaurant using either your browser's location or a location you search for with Google Places. It searches up to 20 results, keeps only operational restaurants with a returned Google review published in the last two years, and avoids the previous pick when another result is available. Google returns only a limited selection of reviews, so eligible restaurants may be missed if none of their returned reviews are recent.
+UpToYou randomly picks a nearby restaurant using either your browser's location or a location you search for with Google Places. It searches up to 20 places whose primary Google Places type is restaurant (including more specific restaurant types), keeps only operational restaurants with a returned Google review published in the last two years, and avoids the previous pick when another result is available. Google returns only a limited selection of reviews, so eligible restaurants may be missed if none of their returned reviews are recent. Google classifications and business information can be incomplete or outdated and do not guarantee a place is currently operating as a restaurant.
 
 ## Requirements
 
@@ -44,6 +44,8 @@ npm run dev
 ```
 
 Open the Vite URL and choose either your current location or a searched city, address, or place. Current location requires browser permission and a secure context (HTTPS or localhost); searched locations do not. The development frontend proxies `/api` to the backend at `http://localhost:5169`.
+
+Optionally select one or more restaurant categories; Google searches for places matching any selected primary type. Leave all categories unselected to search all restaurant primary types. Categorization depends on Google and can exclude restaurants whose primary type is listed differently. The `POST /api/suggestions` endpoint accepts an optional `categories` array with these values: `fast_food_restaurant`, `fine_dining_restaurant`, `buffet_restaurant`, `family_restaurant`, `seafood_restaurant`, `vegetarian_restaurant`, `pizza_restaurant`, and `barbecue_restaurant`. Omitted, null, and empty arrays retain the default search.
 
 Run the API tests with `dotnet test tests\UpToYou.Api.Tests` from the project root.
 

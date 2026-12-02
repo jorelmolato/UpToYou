@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap');
 
-:root{font-family:'DM Sans',sans-serif;color:#213b31;background:#f8f7f1;font-synthesis:none;text-rendering:optimizeLegibility}
+:root{font-family:'DM Sans',sans-serif;color:#492327;background:#fcf6f3;font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;min-width:320px}
@@ -8,4 +8,4 @@ button,a{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:wait}
 a{color:inherit}
-button:focus-visible,a:focus-visible{outline:3px solid #d98155;outline-offset:3px}
+button:focus-visible,a:focus-visible{outline:3px solid #a72835;outline-offset:3px}
