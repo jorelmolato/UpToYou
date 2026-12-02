@@ -38,7 +38,17 @@ public class PlaceEligibilityTests
         Assert.False((place with { GoogleMapsUri = null }).IsEligible(Now));
     }
 
+    [Fact]
+    public void RequiresKnownOpenStatus()
+    {
+        var place = CreatePlace(new Review(Now.AddDays(-1)));
+        Assert.True(place.IsEligible(Now));
+        Assert.False((place with { CurrentOpeningHours = new OpeningHours(false) }).IsEligible(Now));
+        Assert.False((place with { CurrentOpeningHours = new OpeningHours(null) }).IsEligible(Now));
+        Assert.False((place with { CurrentOpeningHours = null }).IsEligible(Now));
+    }
+
     private static Place CreatePlace(params Review[] reviews) =>
         new("place-id", new LocalizedText("Restaurant"), null, "https://maps.google.com",
-            "OPERATIONAL", null, null, null, null, reviews);
+            "OPERATIONAL", null, null, null, null, reviews, new OpeningHours(true));
 }

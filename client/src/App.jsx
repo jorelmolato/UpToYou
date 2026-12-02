@@ -142,7 +142,7 @@ function App() {
           <div className="find-panel">
             <div className="panel-heading"><span className="mini-icon"><Icon name="compass" size={18} /></span><span>YOUR NEXT BITE</span><span className="panel-number">01 / 01</span></div>
             <h2>Let’s find your<br /><em>somewhere.</em></h2>
-            <p className="panel-description">A new favorite, an old classic, or a hidden gem—with a Google review from the last two years.</p>
+            <p className="panel-description">A new favorite, an old classic, or a hidden gem—open now according to Google, with a review from the last two years.</p>
 
             <div className="divider" />
             <fieldset className="origin-field">
@@ -228,7 +228,7 @@ function App() {
         <section className="how" id="how-it-works">
           <div className="how-intro"><span>THE NOT-SO-SECRET RECIPE</span><h2>Less deciding.<br /><em>More dining.</em></h2></div>
           <div className="step"><span>01</span><h3>Set your range</h3><p>Tell us how far you’re happy to wander.</p></div>
-          <div className="step"><span>02</span><h3>Leave it to us</h3><p>We’ll randomly pick a nearby restaurant with a recent review.</p></div>
+          <div className="step"><span>02</span><h3>Leave it to us</h3><p>We’ll randomly pick a nearby restaurant that Google says is open now and has a recent review.</p></div>
           <div className="step"><span>03</span><h3>Go enjoy</h3><p>Follow your appetite and dig in.</p></div>
         </section>
       </main>

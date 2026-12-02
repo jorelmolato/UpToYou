@@ -14,7 +14,7 @@ public sealed class GooglePlacesGateway(
     {
         var result = await SearchAsync<PlacesResponse>(
             "searchNearby",
-            "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.rating,places.userRatingCount,places.attributions,places.reviews.publishTime",
+            "places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,places.rating,places.userRatingCount,places.attributions,places.reviews.publishTime,places.currentOpeningHours.openNow",
             new
             {
                 includedPrimaryTypes = categories.Count == 0 ? new[] { "restaurant" } : categories,

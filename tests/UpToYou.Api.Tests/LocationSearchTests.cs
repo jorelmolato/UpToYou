@@ -76,9 +76,11 @@ public class LocationSearchTests
         var recent = DateTimeOffset.UtcNow.AddDays(-1).ToString("O");
         var handler = new PlacesHandler(HttpStatusCode.OK, $$"""
             {"places":[
-              {"id":"previous","displayName":{"text":"First"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","reviews":[{"publishTime":"{{recent}}"}]},
-              {"id":"next","displayName":{"text":"Second"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","reviews":[{"publishTime":"{{recent}}"}]},
-              {"id":"old","displayName":{"text":"Old"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","reviews":[{"publishTime":"2020-01-01T00:00:00Z"}]}
+              {"id":"previous","displayName":{"text":"First"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","currentOpeningHours":{"openNow":true},"reviews":[{"publishTime":"{{recent}}"}]},
+              {"id":"next","displayName":{"text":"Second"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","currentOpeningHours":{"openNow":true},"reviews":[{"publishTime":"{{recent}}"}]},
+              {"id":"old","displayName":{"text":"Old"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","currentOpeningHours":{"openNow":true},"reviews":[{"publishTime":"2020-01-01T00:00:00Z"}]},
+              {"id":"closed","displayName":{"text":"Closed"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","currentOpeningHours":{"openNow":false},"reviews":[{"publishTime":"{{recent}}"}]},
+              {"id":"unknown","displayName":{"text":"Unknown"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","reviews":[{"publishTime":"{{recent}}"}]}
             ]}
             """);
         using var factory = new ApiFactory(handler);
@@ -92,11 +94,32 @@ public class LocationSearchTests
         Assert.Equal("next", result.RootElement.GetProperty("place").GetProperty("id").GetString());
         Assert.False(result.RootElement.GetProperty("place").TryGetProperty("reviews", out _));
         Assert.EndsWith("/places:searchNearby", handler.RequestUri);
+        Assert.Contains("places.currentOpeningHours.openNow", handler.FieldMask);
         using var request = JsonDocument.Parse(handler.RequestBody!);
         var types = request.RootElement.GetProperty("includedPrimaryTypes");
         Assert.Equal(1, types.GetArrayLength());
         Assert.Equal("restaurant", types[0].GetString());
         Assert.False(request.RootElement.TryGetProperty("includedTypes", out _));
+    }
+
+    [Fact]
+    public async Task ReturnsNotFoundWhenNoPlacesAreConfirmedOpen()
+    {
+        var recent = DateTimeOffset.UtcNow.AddDays(-1).ToString("O");
+        var handler = new PlacesHandler(HttpStatusCode.OK, $$"""
+            {"places":[
+              {"id":"closed","displayName":{"text":"Closed"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","currentOpeningHours":{"openNow":false},"reviews":[{"publishTime":"{{recent}}"}]},
+              {"id":"unknown","displayName":{"text":"Unknown"},"googleMapsUri":"https://maps.google.com","businessStatus":"OPERATIONAL","currentOpeningHours":{},"reviews":[{"publishTime":"{{recent}}"}]}
+            ]}
+            """);
+        using var factory = new ApiFactory(handler);
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/suggestions", new { latitude = 35.68, longitude = 139.76, radiusMeters = 3000 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var result = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Contains("open now", result.RootElement.GetProperty("error").GetString());
     }
 
     [Theory]

@@ -32,7 +32,7 @@ public sealed class SuggestionsController(PlaceSearchService places) : Controlle
         var suggestion = await places.SuggestAsync(
             request.Latitude.Value, request.Longitude.Value, request.RadiusMeters.Value, request.ExcludePlaceId, categories, cancellationToken);
         if (suggestion is null)
-            return NotFound(new { error = "No nearby restaurants with a recent review were found in Google's results. Try a larger search radius or different categories." });
+            return NotFound(new { error = "No nearby restaurants confirmed open now with a recent review were found in Google's results. Try a larger search radius or different categories." });
 
         var place = suggestion.Place;
         return Ok(new SuggestionResponse(
