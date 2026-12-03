@@ -6,11 +6,11 @@ public sealed class PlaceSearchService(IPlacesGateway places, TimeProvider timeP
 {
     public async Task<Suggestion?> SuggestAsync(
         double latitude, double longitude, double radiusMeters, string? excludePlaceId,
-        IReadOnlyList<string> categories, CancellationToken cancellationToken)
+        IReadOnlyList<string> categories, IReadOnlyList<string> serviceOptions, CancellationToken cancellationToken)
     {
         var result = await places.SearchNearbyAsync(latitude, longitude, radiusMeters, categories, cancellationToken);
         var now = timeProvider.GetUtcNow();
-        var eligible = result.Where(place => place.IsEligible(now)).ToArray();
+        var eligible = result.Where(place => place.IsEligible(now) && place.SupportsAll(serviceOptions)).ToArray();
         if (eligible.Length == 0) return null;
 
         var alternatives = eligible.Where(place => place.Id != excludePlaceId).ToArray();

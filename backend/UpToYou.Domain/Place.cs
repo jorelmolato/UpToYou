@@ -2,8 +2,16 @@ namespace UpToYou.Domain;
 
 public record Place(string? Id, LocalizedText? DisplayName, string? FormattedAddress, string? GoogleMapsUri,
     string? BusinessStatus, LocalizedText? PrimaryTypeDisplayName, double? Rating, int? UserRatingCount,
-    PlaceAttribution[]? Attributions, Review[]? Reviews, OpeningHours? CurrentOpeningHours)
+    PlaceAttribution[]? Attributions, Review[]? Reviews,     OpeningHours? CurrentOpeningHours,
+        bool? DineIn = null, bool? Takeout = null, bool? Delivery = null)
 {
+        public bool SupportsAll(IReadOnlyList<string> serviceOptions) => serviceOptions.All(option => option switch
+        {
+            "dine_in" => DineIn == true,
+            "takeout" => Takeout == true,
+            "delivery" => Delivery == true,
+            _ => false
+        });
     public bool IsEligible(DateTimeOffset now) =>
         BusinessStatus == "OPERATIONAL" && !string.IsNullOrWhiteSpace(Id)
         && !string.IsNullOrWhiteSpace(DisplayName?.Text) && !string.IsNullOrWhiteSpace(GoogleMapsUri)

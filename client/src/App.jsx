@@ -12,6 +12,11 @@ const restaurantCategories = [
   ['pizza_restaurant', 'Pizza'],
   ['barbecue_restaurant', 'Barbecue'],
 ]
+const serviceOptionChoices = [
+  ['dine_in', 'Dine-in'],
+  ['takeout', 'Takeout'],
+  ['delivery', 'Delivery'],
+]
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -44,6 +49,7 @@ function getLocation() {
 function App() {
   const [radius, setRadius] = useState(3)
   const [categories, setCategories] = useState([])
+  const [serviceOptions, setServiceOptions] = useState([])
   const [place, setPlace] = useState(null)
   const [count, setCount] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -100,6 +106,7 @@ function App() {
           radiusMeters: radius * 1000,
           excludePlaceId: place?.id,
           categories,
+          serviceOptions,
         }),
       })
       const data = await response.json()
@@ -206,6 +213,22 @@ function App() {
                 </label>)}
               </div>
             </fieldset>
+            <fieldset className="categories-field">
+              <legend>HOW DO YOU WANT TO EAT? <span>(OPTIONAL)</span></legend>
+              <p className="category-hint">Only show places offering every option you select.</p>
+              <div className="category-options">
+                {serviceOptionChoices.map(([value, label]) => <label key={value} className={serviceOptions.includes(value) ? 'category-option active' : 'category-option'}>
+                  <input type="checkbox" checked={serviceOptions.includes(value)} disabled={loading || searching}
+                    onChange={(event) => {
+                      const checked = event.target.checked
+                      setServiceOptions(current => checked ? [...current, value] : current.filter(option => option !== value))
+                      setPlace(null)
+                      setError('')
+                    }} />
+                  {label}
+                </label>)}
+              </div>
+            </fieldset>
             <button type="button" className="find-button" onClick={findPlace} disabled={loading || searching || (origin === 'search' && !selectedLocation)}>
               <span><Icon name={place ? 'refresh' : 'sparkle'} size={19} /> {loading ? 'Finding your next bite...' : place ? 'Surprise me again' : 'Find me a place'}</span><Icon name="arrow" size={21} />
             </button>
@@ -218,6 +241,7 @@ function App() {
           <div className="result-heading"><div><div className="result-kicker"><Icon name="sparkle" size={16} /> THE PICK IS IN</div><h2>Looks like you’re going to...</h2></div><span className="result-count">PICKED FROM {count} NEARBY {count === 1 ? 'SPOT' : 'SPOTS'}</span></div>
           <div className="place-card">
             <div><span className="place-type">{place.primaryTypeDisplayName?.text || 'RESTAURANT'}</span><h3>{place.displayName.text}</h3>{place.formattedAddress && <p><Icon name="pin" size={16} /> {place.formattedAddress}</p>}{place.rating != null && <p className="rating"><span>★</span> {place.rating} {place.userRatingCount != null && <small>({place.userRatingCount.toLocaleString()} ratings)</small>}</p>}
+              {(place.dineIn || place.takeout || place.delivery) && <p className="service-options">{[place.dineIn && 'Dine-in', place.takeout && 'Takeout', place.delivery && 'Delivery'].filter(Boolean).join(' · ')}</p>}
               <div className="attribution" translate="no">Google Maps</div>
               {place.attributions?.map((attribution, index) => attribution.provider && <div className="provider" key={`${attribution.provider}-${index}`}>{attribution.providerUri ? <a href={attribution.providerUri} target="_blank" rel="noreferrer">{attribution.provider}</a> : attribution.provider}</div>)}
             </div>
